@@ -1,93 +1,76 @@
-# Aquakome (AquaTrace) — Fish Traceability Platform MVP
+# Aquakome Frontend — Fish Traceability Platform MVP
 
-QR-code-based traceability for Nigerian aquaculture farms. Farmers log batch
-data; anyone can scan a QR code to view a public, read-only trace page — no
-login required to view.
+React + Vite + Tailwind frontend for the Aquakome MVP.
+
+This workspace contains the frontend application only. It is built to consume an API at `VITE_API_URL` and display batch traceability data, authentication, and public QR trace pages.
 
 ## Stack
 
-- **Backend:** Node.js + Express → Render
-- **Database:** PostgreSQL (Neon), sequential migrations run via `start.sh`
-- **Frontend:** React + Vite + Tailwind CSS → Vercel
-- **Auth:** JWT access + refresh tokens, farmer accounts only
-- **QR codes:** `qrcode` npm package, generated server-side on batch creation
-- **Photo storage:** Cloudflare R2 (S3-compatible), pre-signed direct uploads
+- **Frontend:** React + Vite + Tailwind CSS
+- **Routing:** React Router DOM
+- **HTTP:** Axios
+- **Styling:** Tailwind CSS
 
-## Repo layout
+## Project structure
 
 ```
-backend/     Express API, migrations, start.sh
-frontend/    React + Vite + Tailwind app
+index.html
+package.json
+postcss.config.js
+tailwind.config.js
+vite.config.js
+.env.example
+src/
+  App.jsx
+  index.css
+  main.jsx
+  api/
+    client.js
+  components/
+    Layout.jsx
+    ProvenanceSeal.jsx
+    StatusBadge.jsx
+  context/
+    AuthContext.jsx
+  pages/
+    BatchDetail.jsx
+    Dashboard.jsx
+    Login.jsx
+    NewBatch.jsx
+    Signup.jsx
+    TracePage.jsx
 ```
 
-## Design patterns (per the brief)
+## Key app areas
 
-- **Factory** — `backend/src/services/TraceabilityFactory.js` produces a
-  `TraceRenderer` for a given output format. Only `html` exists today; a
-  `PdfTraceRenderer` for Phase 2 slots in without touching any caller.
-- **Observer** — `backend/src/services/BatchStatusService.js` is the only
-  code path allowed to change a batch's status. It emits events after
-  committing; `backend/src/observers/AuditLogObserver.js` is the one listener
-  today. A future WhatsApp/email notifier subscribes with `emitter.on(...)`
-  with zero changes to the service.
-- **Strategy** — `backend/src/services/VerificationStrategy.js` stubs farm
-  "basic vs. verified" logic. Only `BasicVerificationStrategy` is active in
-  v1; `VerifiedStrategy` is a real class already wired to the registry for
-  Phase 3.
-
-## The trust-critical lock
-
-Once a batch is harvested, `batches.locked_at` is set in the same transaction
-as the status transition. All writes to `feeding_logs` and `health_notes`
-check this at the application layer before allowing inserts — see
-`backend/src/routes/batches.js`. `processing_records` are exempt (processing
-happens after harvest by design).
+- `src/App.jsx` — main routes and application shell
+- `src/main.jsx` — app bootstrap for Vite
+- `src/api/client.js` — Axios API client configured with `VITE_API_URL`
+- `src/context/AuthContext.jsx` — authentication state and protected route support
+- `src/pages/` — page-level views for login, signup, dashboard, batch creation, batch detail, and public trace pages
+- `src/components/` — shared UI pieces such as layout, status badges, and provenance seals
 
 ## Local setup
 
-### 1. Database (Neon)
-
-Create a free Neon Postgres project, copy the connection string.
-
-### 2. Backend
-
 ```bash
-cd backend
-cp .env.example .env   # fill in DATABASE_URL, JWT secrets, R2 credentials
 npm install
-npm run migrate         # or just run ./start.sh, which does this + starts the server
-npm start
-```
-
-API runs on `http://localhost:4000` (health check at `/health`).
-
-### 3. Frontend
-
-```bash
-cd frontend
-cp .env.example .env   # VITE_API_URL=http://localhost:4000/api
-npm install
+cp .env.example .env
 npm run dev
 ```
 
-App runs on `http://localhost:5173`.
+Then open `http://localhost:5173`.
 
-## Deploying
+### Environment variables
 
-Same pattern as TrustFlow / the CSRC Parliamentary Voting System:
+- `VITE_API_URL` — base URL for the backend API, e.g. `http://localhost:4000/api`
 
-- **Backend → Render:** new Web Service, root `backend/`, build command
-  `npm install`, start command `./start.sh`. Set all env vars from
-  `.env.example` in Render's dashboard (use the Neon connection string).
-- **Frontend → Vercel:** new project, root `frontend/`, framework preset
-  Vite. Set `VITE_API_URL` to your deployed Render API URL + `/api`.
-- **Cloudflare R2:** create a bucket, an API token (S3 credentials), and
-  enable public access (or a custom domain) for `R2_PUBLIC_BASE_URL`.
+## Scripts
 
-## What's deliberately not built (Phase 2/3 — see brief §12)
+- `npm run dev` — start the local Vite dev server
+- `npm run build` — build the production bundle
+- `npm run preview` — preview the production build locally
 
-Buyer accounts, marketplace/matching, payments, SMS/WhatsApp, offline/PWA
-sync, analytics/FCR dashboards, multi-staff accounts, PDF export. If asked to
-build one of these before v1 is validated with real farms, flag it rather
-than just building it — per the original brief.
+## Notes
+
+This repository currently contains only the frontend application. Backend services, database migrations, and deployment configuration are not included in this workspace.
 
